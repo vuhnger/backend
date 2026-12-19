@@ -31,7 +31,7 @@ def test_ntfy_notifier_posts_message_title_tags(monkeypatch):
     assert captured["headers"]["Tags"] == "wave,eyes"
 
 
-def test_multi_notifier_fans_out_and_survives_a_failure():
+def test_multi_notifier_survives_failure():
     delivered = []
 
     class Good:
@@ -111,14 +111,14 @@ def test_source_is_always_reported(referrer, path, expected):
     assert site._source(referrer, path) == expected
 
 
-def test_notification_body_always_carries_a_source(notifier_mock):
+def test_notification_body_carries_source(notifier_mock):
     _post("9.9.9.5", referrer="", path="/")  # browser sent no referrer at all
     assert "↩︎ direct / unknown" in notifier_mock.send.call_args.args[0]
 
 
 # --- abuse resistance ------------------------------------------------------
 
-def test_oversized_fields_are_rejected_before_reaching_the_notifier(notifier_mock):
+def test_oversized_fields_rejected_before_notifier(notifier_mock):
     # Unbounded input here meant one request could fabricate a multi-megabyte push.
     resp = TestClient(site.app).post(
         "/site/visit",
@@ -129,7 +129,7 @@ def test_oversized_fields_are_rejected_before_reaching_the_notifier(notifier_moc
     assert notifier_mock.send.call_count == 0
 
 
-def test_schemeless_referrer_is_truncated_in_the_message():
+def test_schemeless_referrer_truncated_in_message():
     assert len(site._source("x" * 250, "/")) == site._MAX_SOURCE_LEN
 
 

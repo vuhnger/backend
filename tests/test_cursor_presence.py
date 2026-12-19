@@ -107,7 +107,7 @@ async def test_room_creation_is_capped(hub, monkeypatch):
 
 # --- bookkeeping -----------------------------------------------------------
 
-async def test_leave_frees_the_slot_and_the_room(hub):
+async def test_leave_frees_slot_and_room(hub):
     peer = hub.join(room_name="/a", ws=FakeWS(), ip="1.1.1.1")
     assert (hub.connections, hub.room_count) == (1, 1)
     hub.leave(peer)
@@ -124,20 +124,20 @@ async def test_leave_is_idempotent(hub):
     assert hub._per_ip == {}
 
 
-async def test_colors_are_distinct_within_a_room(hub):
+async def test_colors_are_distinct_within_room(hub):
     peers = [hub.join(room_name="/a", ws=FakeWS(), ip=f"1.1.1.{i}") for i in range(5)]
     assert len({p.color for p in peers}) == 5
     assert all(p.color in PALETTE for p in peers)
 
 
-async def test_color_is_reused_once_its_owner_leaves(hub):
+async def test_color_reused_after_owner_leaves(hub):
     first = hub.join(room_name="/a", ws=FakeWS(), ip="1.1.1.1")
     hub.leave(first)
     second = hub.join(room_name="/a", ws=FakeWS(), ip="1.1.1.2")
     assert second.color == first.color
 
 
-async def test_snapshot_excludes_the_joiner(hub):
+async def test_snapshot_excludes_joiner(hub):
     a = hub.join(room_name="/a", ws=FakeWS(), ip="1.1.1.1")
     b = hub.join(room_name="/a", ws=FakeWS(), ip="1.1.1.2")
     ids = {entry["id"] for entry in hub.snapshot("/a", exclude=b.id)}
@@ -146,7 +146,7 @@ async def test_snapshot_excludes_the_joiner(hub):
 
 # --- delivery --------------------------------------------------------------
 
-async def test_broadcast_reaches_everyone_but_the_sender(hub):
+async def test_broadcast_skips_sender(hub):
     a = hub.join(room_name="/a", ws=FakeWS(), ip="1.1.1.1")
     b = hub.join(room_name="/a", ws=FakeWS(), ip="1.1.1.2")
     hub.broadcast("/a", json.dumps({"t": "join", "id": a.id}), skip=a.id)
@@ -154,7 +154,7 @@ async def test_broadcast_reaches_everyone_but_the_sender(hub):
     assert drain(b) == [{"t": "join", "id": a.id}]
 
 
-async def test_a_slow_peer_is_dropped_rather_than_buffered_forever(hub, monkeypatch):
+async def test_slow_peer_dropped_not_buffered(hub, monkeypatch):
     monkeypatch.setattr(cursors.settings, "cursor_send_queue_size", 2)
     slow = hub.join(room_name="/a", ws=FakeWS(), ip="1.1.1.1")
     fast = hub.join(room_name="/a", ws=FakeWS(), ip="1.1.1.2")
@@ -223,7 +223,7 @@ async def test_shutdown_closes_sockets_with_going_away(hub):
         (True, None),  # bool is an int subclass; a cursor at x=True is nonsense
     ],
 )
-def test_coord_clamps_the_plausible_and_rejects_the_impossible(raw, expected):
+def test_coord_clamps_plausible_rejects_impossible(raw, expected):
     assert _coord(raw) == expected
 
 
@@ -242,7 +242,7 @@ def test_missing_room_falls_back_to_default():
     assert _valid_room("  ") == cursors.DEFAULT_ROOM
 
 
-def test_token_bucket_allows_a_burst_then_refills():
+def test_token_bucket_burst_then_refill():
     bucket = _TokenBucket(rate=10.0, burst=3.0)
     assert [bucket.take() for _ in range(4)] == [True, True, True, False]
 
@@ -260,7 +260,7 @@ def client():
     cursors.hub._total = 0
 
 
-def test_welcome_carries_identity_and_the_client_side_contract(client):
+def test_welcome_carries_identity_and_contract(client):
     with client.websocket_connect("/site/ws/cursors?room=/blog") as ws:
         welcome = ws.receive_json()
     assert welcome["t"] == "welcome"
@@ -274,7 +274,7 @@ def test_welcome_carries_identity_and_the_client_side_contract(client):
     assert welcome["idle_timeout_seconds"] > 0
 
 
-def test_cursor_update_comes_back_as_a_frame(client):
+def test_cursor_update_returns_frame(client):
     with client.websocket_connect("/site/ws/cursors") as ws:
         ws.receive_json()
         ws.send_json({"t": "cursor", "x": 0.25, "y": 0.75})
@@ -298,7 +298,7 @@ def test_ping_is_answered(client):
         assert ws.receive_json() == {"t": "pong"}
 
 
-def test_a_stream_of_garbage_closes_the_connection(client):
+def test_garbage_stream_closes_connection(client):
     with client.websocket_connect("/site/ws/cursors") as ws:
         ws.receive_json()
         for _ in range(cursors._MAX_INVALID_FRAMES):
@@ -309,7 +309,7 @@ def test_a_stream_of_garbage_closes_the_connection(client):
                 ws.receive_json()
 
 
-def test_a_single_bad_frame_is_survivable(client):
+def test_single_bad_frame_is_survivable(client):
     """Version skew and stray keepalives happen; one bad frame must not be fatal."""
     with client.websocket_connect("/site/ws/cursors") as ws:
         ws.receive_json()
@@ -319,7 +319,7 @@ def test_a_single_bad_frame_is_survivable(client):
     assert list(frame["c"].values()) == [[0.4, 0.4]]
 
 
-def test_an_oversized_frame_is_not_parsed(client):
+def test_oversized_frame_is_not_parsed(client):
     with client.websocket_connect("/site/ws/cursors") as ws:
         ws.receive_json()
         ws.send_json({"t": "cursor", "x": 0.1, "y": 0.1, "pad": "A" * cursors._MAX_FRAME_CHARS})
@@ -329,13 +329,13 @@ def test_an_oversized_frame_is_not_parsed(client):
     assert list(frame["c"].values()) == [[0.6, 0.6]]
 
 
-def test_an_invalid_room_name_is_refused_at_the_handshake(client):
+def test_invalid_room_refused_at_handshake(client):
     with pytest.raises(WebSocketDisconnect):
         with client.websocket_connect("/site/ws/cursors?room=not a room") as ws:
             ws.receive_json()
 
 
-def test_the_versioned_alias_serves_the_same_endpoint(client):
+def test_versioned_alias_serves_same_endpoint(client):
     with client.websocket_connect("/v1/site/ws/cursors") as ws:
         assert ws.receive_json()["t"] == "welcome"
 
@@ -349,7 +349,7 @@ def test_stats_are_aggregate_only(client):
 
 # --- origin ----------------------------------------------------------------
 
-def test_a_foreign_origin_is_refused(client):
+def test_foreign_origin_is_refused(client):
     with pytest.raises(WebSocketDisconnect):
         with client.websocket_connect(
             "/site/ws/cursors", headers={"origin": "https://evil.example.com"}
@@ -357,20 +357,20 @@ def test_a_foreign_origin_is_refused(client):
             ws.receive_json()
 
 
-def test_an_allowed_origin_gets_through(client):
+def test_allowed_origin_gets_through(client):
     with client.websocket_connect(
         "/site/ws/cursors", headers={"origin": "https://vuhnger.dev"}
     ) as ws:
         assert ws.receive_json()["t"] == "welcome"
 
 
-def test_a_trailing_slash_on_the_origin_still_matches():
+def test_origin_trailing_slash_still_matches():
     # Some clients send "https://vuhnger.dev/"; refusing it would be a real
     # outage for a difference the browser considers cosmetic.
     assert cors.is_allowed_origin("https://vuhnger.dev/")
 
 
-def test_a_missing_origin_is_allowed_outside_production_only(monkeypatch):
+def test_missing_origin_allowed_outside_production(monkeypatch):
     """WebSocket has no preflight, so Origin is the only signal we get. A request
     without one is not a browser; in production there is no legitimate such client."""
     monkeypatch.setattr(cors.settings, "environment", "development")
@@ -381,7 +381,7 @@ def test_a_missing_origin_is_allowed_outside_production_only(monkeypatch):
 
 # --- regressions -----------------------------------------------------------
 
-def test_a_refused_join_closes_with_its_own_code(client, monkeypatch):
+def test_refused_join_closes_with_code(client, monkeypatch):
     """The close code is the whole message. uvicorn tears down an endpoint that
     returns without closing, but with 1006 (abnormal) — which every sane client
     reads as a network glitch and answers by reconnecting. A peer refused on

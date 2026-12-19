@@ -19,7 +19,7 @@ def _access_record(path: str) -> logging.LogRecord:
     return record
 
 
-def test_uvicorn_loggers_are_routed_to_the_root_handler():
+def test_uvicorn_loggers_use_root_handler():
     configure_logging(force=True)
     for name in _UVICORN_LOGGERS:
         logger = logging.getLogger(name)

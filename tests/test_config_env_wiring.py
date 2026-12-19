@@ -42,7 +42,7 @@ def strava_service_env() -> dict[str, str]:
 
 
 @pytest.mark.parametrize("var", HEATMAP_ENV_VARS)
-def test_heatmap_settings_are_passed_into_the_container(strava_service_env, var):
+def test_heatmap_settings_reach_container(strava_service_env, var):
     assert var in strava_service_env, (
         f"{var} is read by Settings but not listed in strava-api's environment: "
         f"block, so it can never reach the process"
@@ -106,12 +106,12 @@ def test_half_configured_coordinate_is_still_treated_as_unconfigured(monkeypatch
     assert settings.strava_home_coordinate is None
 
 
-def test_blank_does_not_mask_a_genuinely_invalid_value(monkeypatch):
+def test_blank_keeps_invalid_value_error(monkeypatch):
     with pytest.raises(ValueError, match="between -90 and 90"):
         _settings_with_env(monkeypatch, STRAVA_HOME_LAT="91.0")
 
 
-def test_blank_does_not_mask_an_unparseable_value(monkeypatch):
+def test_blank_keeps_unparseable_value_error(monkeypatch):
     with pytest.raises(ValueError, match="valid number"):
         _settings_with_env(monkeypatch, STRAVA_HOME_LNG="not-a-number")
 

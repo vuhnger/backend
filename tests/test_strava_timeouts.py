@@ -12,7 +12,7 @@ import apps.strava.main as strava_main
 from apps.strava.client_factory import STRAVA_TIMEOUT, strava_client
 
 
-def test_session_injects_a_default_timeout(monkeypatch):
+def test_session_injects_default_timeout(monkeypatch):
     seen = {}
 
     def fake_request(self, *args, **kwargs):
@@ -28,7 +28,7 @@ def test_session_injects_a_default_timeout(monkeypatch):
     assert seen["timeout"] == STRAVA_TIMEOUT
 
 
-def test_an_explicit_timeout_still_wins(monkeypatch):
+def test_explicit_timeout_still_wins(monkeypatch):
     seen = {}
 
     def fake_request(self, *args, **kwargs):
@@ -43,7 +43,7 @@ def test_an_explicit_timeout_still_wins(monkeypatch):
     assert seen["timeout"] == 1.0
 
 
-def test_no_module_builds_a_bare_stravalib_client():
+def test_no_module_builds_bare_client():
     # A raw `Client(...)` anywhere would silently reintroduce the unbounded call.
     for module in (strava_api, strava_main):
         source = inspect.getsource(module)
