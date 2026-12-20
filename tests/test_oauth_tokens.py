@@ -110,7 +110,7 @@ def _auth(expires_at):
     )
 
 
-def test_refresh_takes_a_row_lock_and_commits_on_its_own_session(session_log):
+def test_refresh_locks_row_own_session(session_log):
     log, holder = session_log
     holder["auth"] = _auth(int(time.time()))  # expired
     exchanged = TokenSet("new", "new-refresh", 9999999999)
@@ -123,7 +123,7 @@ def test_refresh_takes_a_row_lock_and_commits_on_its_own_session(session_log):
     assert holder["auth"].access_token == "new"
 
 
-def test_a_refresh_already_done_by_another_caller_is_skipped(session_log):
+def test_refresh_by_other_caller_skipped(session_log):
     log, holder = session_log
     holder["auth"] = _auth(int(time.time()) + 100_000)  # someone else just refreshed
 
@@ -134,7 +134,7 @@ def test_a_refresh_already_done_by_another_caller_is_skipped(session_log):
     assert log == ["locked", "close"]  # no commit: nothing to do
 
 
-def test_a_failed_exchange_rolls_back_only_its_own_session(session_log):
+def test_failed_exchange_rolls_back_session(session_log):
     log, holder = session_log
     holder["auth"] = _auth(int(time.time()))
 
@@ -149,6 +149,6 @@ def test_a_failed_exchange_rolls_back_only_its_own_session(session_log):
     assert log == ["locked", "rollback", "close"]
 
 
-def test_needs_refresh_respects_the_buffer():
+def test_needs_refresh_respects_buffer():
     assert needs_refresh(int(time.time()) + 100, buffer_seconds=300)
     assert not needs_refresh(int(time.time()) + 1000, buffer_seconds=300)

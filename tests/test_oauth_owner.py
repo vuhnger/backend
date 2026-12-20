@@ -48,27 +48,27 @@ def _enforce(existing, incoming, configured=None):
     )
 
 
-def test_first_authorization_establishes_the_owner():
+def test_first_authorization_sets_owner():
     _enforce(existing=None, incoming=12345)  # no row yet: must be allowed
 
 
-def test_the_owner_can_reauthorize():
+def test_owner_can_reauthorize():
     _enforce(existing=_Auth(12345), incoming=12345)
 
 
-def test_a_different_account_is_rejected():
+def test_different_account_is_rejected():
     # The attack: authorize with your own account, overwrite row id=1.
     with pytest.raises(HTTPException) as exc:
         _enforce(existing=_Auth(12345), incoming=99999)
     assert exc.value.status_code == 403
 
 
-def test_id_type_mismatch_does_not_lock_the_owner_out():
+def test_id_type_mismatch_keeps_access():
     # Providers return ids as int or str depending on the endpoint used.
     _enforce(existing=_Auth("12345"), incoming=12345)
 
 
-def test_configured_owner_overrides_the_stored_row():
+def test_configured_owner_overrides_stored_row():
     # The escape hatch for re-establishing ownership after the row is wiped.
     _enforce(existing=None, incoming=12345, configured="12345")
     with pytest.raises(HTTPException):

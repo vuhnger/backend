@@ -22,12 +22,12 @@ def _request(headers: dict[str, str] | None = None, peer: str | None = "127.0.0.
     return Request(scope)
 
 
-def test_prefers_forwarded_for_over_the_proxy_peer():
+def test_prefers_forwarded_for_over_peer():
     req = _request({"x-forwarded-for": "203.0.113.9"}, peer="127.0.0.1")
     assert client_ip(req) == "203.0.113.9"
 
 
-def test_takes_the_last_hop_because_earlier_ones_are_client_controlled():
+def test_trusts_last_hop_only():
     # A caller forging "X-Forwarded-For: 1.2.3.4" only prepends to its own real
     # address, so the entry caddy appended last is the trustworthy one. Reading
     # the first hop would let anyone choose their own rate-limit bucket.
@@ -39,7 +39,7 @@ def test_single_hop_is_used_as_is():
     assert client_ip(_request({"x-forwarded-for": "203.0.113.9"})) == "203.0.113.9"
 
 
-def test_falls_back_to_the_peer_without_the_header():
+def test_peer_fallback_without_header():
     assert client_ip(_request(peer="198.51.100.4")) == "198.51.100.4"
 
 

@@ -25,7 +25,7 @@ def test_full_sync_passes_no_cutoff(mock_get):
 
 
 @patch("apps.strava.tasks.get_all_activities", return_value=iter([]))
-def test_empty_db_does_a_full_fetch(mock_get):
+def test_empty_db_triggers_full_fetch(mock_get):
     db = MagicMock()
     db.query.return_value.scalar.return_value = None  # nothing stored yet
     tasks.sync_activities(db, full=False)

@@ -85,7 +85,7 @@ def test_decode_rejects_malformed_input(bad):
 
 
 @pytest.mark.parametrize("char", ["ÿ", "", "€"])
-def test_decode_rejects_characters_above_the_encoding_range(char):
+def test_decode_rejects_invalid_characters(char):
     # The format only uses ASCII 63..126. Higher code points used to slip past
     # the sign check and contribute junk bits, decoding into a plausible-looking
     # but entirely fabricated route.
@@ -104,7 +104,7 @@ def test_decode_rejects_characters_above_the_encoding_range(char):
         ({}, None),                                            # manual entry: no map at all
     ],
 )
-def test_polyline_is_read_off_the_list_response(payload, expected):
+def test_polyline_read_from_list_response(payload, expected):
     # Validated against a real stravalib SummaryActivity, not a stub: this is the
     # seam a stravalib upgrade could rename underneath us, and the failure mode
     # would be silent (an empty heatmap) rather than an exception.
@@ -168,7 +168,7 @@ def test_clip_rejects_non_positive_radius():
         clip_home_area([(0.0, 0.0)], HOME, 0.0)
 
 
-def test_clipping_handles_a_home_near_the_antimeridian():
+def test_clipping_handles_home_near_antimeridian():
     # 179.999E and 179.999W are ~200 m apart, not ~360 degrees. Treating the raw
     # difference as the distance would keep a point right next to the house.
     home = (0.0, 179.999)
@@ -234,14 +234,14 @@ def test_repeated_route_accumulates_counts():
     assert all(cell[2] == 5 for cell in grid["cells"])
 
 
-def test_aggregate_excludes_the_home_area():
+def test_aggregate_excludes_home_area():
     grid = build_heatmap([_track_polyline(range(0, 3000, 10))], HOME, 500.0)
     assert grid["cells"]
     for lng, lat, _count in grid["cells"]:
         assert _metres_from_home(lat, lng) > 500.0
 
 
-def test_no_emitted_cell_footprint_overlaps_the_exclusion_circle():
+def test_cell_footprints_avoid_exclusion_circle():
     # Clipping filters points, but snapping then shifts each survivor by up to
     # half a cell diagonal — so a point legally outside the radius could produce
     # a cell centred inside it. Approach the boundary from every direction at
@@ -282,14 +282,14 @@ def test_activities_without_gps_are_skipped_not_counted():
     assert grid["gps_activity_count"] == 1
 
 
-def test_corrupt_polyline_does_not_break_the_aggregate():
+def test_corrupt_polyline_keeps_aggregate_working():
     # One bad activity must not fail the whole response.
     grid = build_heatmap(["_p~iF~ps|U_ulL", _track_polyline(range(600, 1200, 10))], HOME, 500.0)
     assert grid["gps_activity_count"] == 1
     assert grid["cells"]
 
 
-def test_route_never_leaving_the_radius_contributes_nothing():
+def test_route_inside_radius_contributes_nothing():
     grid = build_heatmap([_track_polyline(range(0, 400, 10))], HOME, 500.0)
     assert grid == {"cells": [], "bounds": None, "max_count": 0, "gps_activity_count": 0}
 
@@ -443,7 +443,7 @@ def test_no_matching_activities_is_200_but_unsynced_backend_is_503(client):
     assert client.get("/strava/heatmap").status_code == 503
 
 
-def test_activities_without_gps_still_count_in_the_summary(client):
+def test_gpsless_activities_count_in_summary(client):
     # A treadmill run has no track but did happen, and its distance is real.
     _use_db(_fake_db([_activity(polyline=None, distance=5000.0)]))
     body = client.get("/strava/heatmap").json()
@@ -493,7 +493,7 @@ def test_etag_changes_when_privacy_config_changes(client, monkeypatch):
     assert client.get("/strava/heatmap").headers["etag"] != before
 
 
-def test_etag_changes_when_a_new_activity_is_synced(client):
+def test_etag_changes_on_new_activity(client):
     _use_db(_fake_db([_activity()], last_synced="2026-07-24T20:00:00"))
     before = client.get("/strava/heatmap").headers["etag"]
 
@@ -510,7 +510,7 @@ def test_etag_distinguishes_activity_types(client):
     assert len(tags) == 3
 
 
-def test_etag_does_not_expose_the_home_coordinate(client):
+def test_etag_hides_home_coordinate(client):
     # The tag commits to the home coordinate so config changes bust caches, but
     # coordinates are low-entropy: an unkeyed digest could be brute-forced back
     # out of a public header. It is HMACed with a server secret instead.
@@ -554,7 +554,7 @@ def test_large_response_is_compressed(client):
 # --- separation from the lightweight endpoint -------------------------------
 
 
-def test_cors_allows_the_public_site(client):
+def test_cors_allows_public_site(client):
     _use_db(_fake_db([_activity()]))
     r = client.get("/strava/heatmap", headers={"Origin": "https://vuhnger.dev"})
     assert r.headers.get("access-control-allow-origin") == "https://vuhnger.dev"

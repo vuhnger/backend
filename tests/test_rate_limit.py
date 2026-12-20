@@ -46,7 +46,7 @@ def test_router_included_route_is_limited(app):
     assert _codes(TestClient(app), "/probe/ping", 5) == [200, 200, 200, 429, 429]
 
 
-def test_versioned_alias_shares_the_same_bucket(app):
+def test_versioned_alias_shares_bucket(app):
     client = TestClient(app)
     _codes(client, "/probe/ping", 3)
     # /v1/... and the bare alias are the same endpoint; hitting one must not
@@ -76,7 +76,7 @@ def test_limit_headers_are_emitted(app):
     assert resp.headers["X-RateLimit-Remaining"] == "2"
 
 
-def test_429_tells_the_caller_when_to_retry(app):
+def test_429_carries_retry_after(app):
     client = TestClient(app)
     _codes(client, "/probe/ping", 4)
     resp = client.get("/probe/ping")
