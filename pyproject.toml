@@ -19,7 +19,7 @@ dependencies = [
     # quantities, changed iterators) — see apps/strava/client.py.
     "stravalib>=2.6.0,<3.0",
     # httpx is our sole HTTP client for code we write (sync + async).
-    "httpx>=0.28,<0.29",
+    "httpx>=0.29.0,<0.30",
     # Direct again, but only to subclass requests.Session: stravalib talks to
     # Strava through `requests` and never passes a timeout, and requests exposes
     # the timeout per-call only — so the session is the one place to inject a
