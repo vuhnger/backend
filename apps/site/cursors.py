@@ -195,7 +195,7 @@ class CursorHub:
     def room_count(self) -> int:
         return len(self._rooms)
 
-    def peers_in(self, room: str) -> int:
+    def count_peers(self, room: str) -> int:
         found = self._rooms.get(room)
         return len(found.peers) if found else 0
 
